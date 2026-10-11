@@ -18,7 +18,7 @@ class AguDataApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         scaffoldBackgroundColor: pale,
-        colorScheme: ColorScheme.fromSeed(seedColor: green, primary: green),
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
         appBarTheme: const AppBarTheme(
           backgroundColor: navy, foregroundColor: Colors.white,
           centerTitle: false, elevation: 0,
