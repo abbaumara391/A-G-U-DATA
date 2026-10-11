@@ -3,7 +3,8 @@ name: Build AGU DATA Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -11,6 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -34,8 +36,8 @@ jobs:
         run: flutter pub get
 
       - name: Build release APK
-        run: |
-  flutter build apk --release --verbose
+        run: flutter build apk --release
+
       - name: Save APK artifact
         uses: actions/upload-artifact@v4
         with:
