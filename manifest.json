@@ -1,0 +1,13 @@
+{
+  "name": "A G U DATA",
+  "short_name": "AGU DATA",
+  "description": "Buy digital services with your A G U DATA credit balance.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#1d4ed8",
+  "categories": ["business", "utilities"],
+  "icons": []
+}
