@@ -1,8 +1,8 @@
 // ==========================================
 // A G U DATA — APPLICATION ENGINE
-// Paystack wallet funding integration
-// Existing authentication, wallet overview, admin imports
-// and service navigation preserved.
+// Paystack credit funding integration
+// Existing authentication, wallet overview and service
+// navigation preserved.
 // ==========================================
 (() => {
 "use strict";
@@ -42,14 +42,7 @@ const SERVICES = {
     features: ["WAEC PINs", "NECO PINs", "JAMB products", "Other supported examination products", "Order history and delivery records"],
     availability: "No verified education PIN supplier is connected yet.",
     notice: "Do not make payments for examination PINs through this dashboard."
-  },
-  giftcards: {
-    title: "Gift Cards", icon: "gift", status: "Planned",
-    details: "The gift card section is planned for supported digital gift card products.",
-    features: ["Supported gift card categories", "Available denominations", "Order records", "Delivery information", "Supported international markets"],
-    availability: "Gift card suppliers and fulfilment integrations are not active yet.",
-    notice: "Gift card purchases are not currently available."
-  },
+  }
 };
 
 function showLoading(show) {
@@ -168,7 +161,7 @@ function identifyService(card) {
   const title = card.querySelector("b")?.textContent?.trim().toLowerCase();
   const map = {
     "airtime & data":"airtime", "bills & utilities":"bills",
-    "education pins":"education", "gift cards":"giftcards"
+    "education pins":"education"
   };
   return title ? map[title] || null : null;
 }
@@ -333,14 +326,29 @@ async function loadProfile(user) {
 
 // ---------------- FUNDING DIALOG ----------------
 let fundingFocusReturn = null;
+// The main dialog button runs whatever this points to.
+// It is reset to "start funding" every time the dialog opens.
+let fundingAction = null;
+
 function setFundingMessage(message, type = "") {
   const el = $("fundingMessage");
   if (!el) return;
   el.textContent = message;
   el.className = `agu-funding-message${type ? " " + type : ""}`;
 }
+function resetFundingDialog() {
+  const startBtn = $("startFundingBtn");
+  const cancelBtn = $("cancelFundingBtn");
+  fundingAction = startWalletFunding;
+  if (startBtn) {
+    startBtn.disabled = false;
+    startBtn.textContent = "Continue to Paystack";
+  }
+  if (cancelBtn) cancelBtn.textContent = "Cancel";
+}
 function openFundingPanel() {
   fundingFocusReturn = document.activeElement;
+  resetFundingDialog();
   setFundingMessage("Enter the amount of credit to add. Checkout opens on Paystack.");
   $("fundingOverlay").classList.remove("hidden");
   document.body.classList.add("agu-funding-open");
@@ -359,6 +367,9 @@ $("fundingCloseBtn")?.addEventListener("click", closeFundingPanel);
 $("cancelFundingBtn")?.addEventListener("click", closeFundingPanel);
 $("fundingOverlay")?.addEventListener("click", event => {
   if (event.target === $("fundingOverlay")) closeFundingPanel();
+});
+$("startFundingBtn")?.addEventListener("click", () => {
+  if (typeof fundingAction === "function") fundingAction();
 });
 
 function formatAmountInput(value) {
@@ -411,7 +422,7 @@ async function startWalletFunding() {
     button.textContent = "Continue to Paystack";
   }
 }
-$("startFundingBtn")?.addEventListener("click", startWalletFunding);
+
 // ---------------- PAYSTACK RETURN VERIFICATION ----------------
 function getReturnedPaymentReference() {
   const params = new URLSearchParams(window.location.search);
@@ -427,6 +438,54 @@ function clearPaymentQuery() {
     window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
   } catch (error) {
     console.warn("Could not clean callback URL:", error);
+  }
+}
+
+// Asks the secure server to verify one payment reference.
+// Used for the first check and for retries.
+async function verifyFundingReference(reference, isRetry) {
+  const button = $("startFundingBtn");
+  button.disabled = true;
+  button.textContent = isRetry ? "Verifying…" : "Verifying payment…";
+  setFundingMessage(
+    isRetry
+      ? "Retrying secure server verification…"
+      : "Checking payment directly with the secure server. Please wait."
+  );
+
+  try {
+    const { data: sessionData, error: sessionError } = await db.auth.getSession();
+    if (sessionError || !sessionData?.session?.user) {
+      throw new Error("Your sign-in session is missing. Sign in again before checking this payment.");
+    }
+
+    const { data, error } = await db.functions.invoke("paystack-verify", {
+      body: { reference }
+    });
+
+    if (error) throw new Error(error.message || "The server could not verify this payment.");
+    if (!data?.success) {
+      throw new Error(data?.message || data?.error || "Payment is not confirmed. No credit was made.");
+    }
+
+    sessionStorage.removeItem("agu_pending_funding_reference");
+    await loadDashboard(sessionData.session.user);
+
+    setFundingMessage(
+      "Payment verified successfully by the server. Your balance has been refreshed.",
+      "success"
+    );
+    button.textContent = "Verified";
+    $("cancelFundingBtn").textContent = "Close";
+  } catch (error) {
+    console.error("Paystack verification failed:", error);
+    setFundingMessage(
+      `${error.message || "Verification failed."} No credit is confirmed by this page. Keep this reference for support: ${reference}`,
+      "error"
+    );
+    button.disabled = false;
+    button.textContent = "Retry verification";
+    fundingAction = () => verifyFundingReference(reference, true);
   }
 }
 
@@ -451,95 +510,8 @@ async function verifyReturnedFunding() {
   }
 
   openFundingPanel();
-  $("startFundingBtn").disabled = true;
-  $("startFundingBtn").textContent = "Verifying payment…";
-  setFundingMessage("Checking payment directly with the secure server. Please wait.");
-
-  try {
-    const { data: sessionData, error: sessionError } = await db.auth.getSession();
-
-    if (sessionError || !sessionData?.session?.user) {
-      throw new Error("Your sign-in session is missing. Sign in again before checking this payment.");
-    }
-
-    const { data, error } = await db.functions.invoke("paystack-verify", {
-      body: { reference }
-    });
-
-    if (error) throw new Error(error.message || "The server could not verify this payment.");
-    if (!data?.success) {
-      throw new Error(data?.message || data?.error || "Payment is not confirmed. No credit was made.");
-    }
-
-    sessionStorage.removeItem("agu_pending_funding_reference");
-    await loadDashboard(sessionData.session.user);
-
-    setFundingMessage(
-      "Payment verified successfully by the server. Your balance has been refreshed.",
-      "success"
-    );
-
-    $("startFundingBtn").textContent = "Verified";
-    $("cancelFundingBtn").textContent = "Close";
-
-  } catch (error) {
-    console.error("Paystack verification failed:", error);
-
-    setFundingMessage(
-      `${error.message || "Verification failed."} No credit is confirmed by this page. Keep this reference for support: ${reference}`,
-      "error"
-    );
-
-    $("startFundingBtn").disabled = false;
-    $("startFundingBtn").textContent = "Retry verification";
-    $("startFundingBtn").onclick = () => retryFundingVerification(reference);
-  }
-
+  await verifyFundingReference(reference, false);
   return true;
-}
-
-async function retryFundingVerification(reference) {
-  const button = $("startFundingBtn");
-  button.disabled = true;
-  button.textContent = "Verifying…";
-  setFundingMessage("Retrying secure server verification…");
-
-  try {
-    const { data: sessionData, error: sessionError } = await db.auth.getSession();
-
-    if (sessionError || !sessionData?.session?.user) {
-      throw new Error("Please sign in again before retrying.");
-    }
-
-    const { data, error } = await db.functions.invoke("paystack-verify", {
-      body: { reference }
-    });
-
-    if (error) throw new Error(error.message || "Verification request failed.");
-    if (!data?.success) {
-      throw new Error(data?.message || data?.error || "Payment is not confirmed.");
-    }
-
-    sessionStorage.removeItem("agu_pending_funding_reference");
-    await loadDashboard(sessionData.session.user);
-
-    setFundingMessage(
-      "Payment verified successfully. Your balance has been refreshed.",
-      "success"
-    );
-
-    button.textContent = "Verified";
-    $("cancelFundingBtn").textContent = "Close";
-
-  } catch (error) {
-    setFundingMessage(
-      `${error.message} No credit is confirmed by this page. Keep your reference for support: ${reference}`,
-      "error"
-    );
-
-    button.disabled = false;
-    button.textContent = "Retry verification";
-  }
 }
 
 // ---------------- DASHBOARD ----------------
