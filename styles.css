@@ -12,6 +12,15 @@ a{color:var(--blue)}
 .top-actions{display:flex;align-items:center;gap:20px}
 .navlink{color:var(--ink);text-decoration:none;font-size:14px;font-weight:500}
 .navlink:hover{color:var(--blue)}
+.menu-btn{width:42px;height:42px;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);cursor:pointer}
+.menu-btn .ic{width:20px;height:20px}
+.menu-btn:hover{background:var(--l2)}
+.menu-panel{position:absolute;top:calc(100% + 8px);right:clamp(16px,5vw,64px);width:min(300px,calc(100vw - 32px));padding:14px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(11,37,64,.18);z-index:25}
+.menu-item{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.menu-item b,.menu-item small{display:block}
+.menu-item small{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.menu-icon{width:38px;height:38px;border-radius:11px;background:var(--l3);color:var(--blue);display:grid;place-items:center;flex:none}
+.menu-panel .full{margin-top:14px}
 .btn{border:0;border-radius:10px;padding:12px 18px;font:700 14px inherit;font-family:inherit;cursor:pointer}
 .btn:disabled{opacity:.58;cursor:not-allowed}
 .btn-primary{background:var(--blue);color:#fff}.btn-primary:hover{background:var(--blue-d)}
@@ -59,18 +68,17 @@ a{color:var(--blue)}
 #dashboardView{padding-top:36px;padding-bottom:50px}
 .welcome-row{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:22px}
 .welcome-row h1{font:800 clamp(26px,4vw,36px) Manrope;margin:0 0 4px}
-.member-badge{display:flex;align-items:center;gap:11px;border:1px solid var(--line);padding:10px 14px;border-radius:13px}
-.member-badge b,.member-badge small{display:block}.member-badge small{color:var(--muted);font-size:12px}
-.avatar{width:38px;height:38px;border-radius:11px;background:var(--l3);color:var(--blue-d);display:grid;place-items:center;font-weight:800}
-.notice{background:var(--l2);border:1px solid var(--line);border-radius:12px;padding:14px 17px;font-size:14px;margin-bottom:20px}
-.summary-grid{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:16px}
+.avatar{width:38px;height:38px;border-radius:11px;background:var(--l3);color:var(--blue-d);display:grid;place-items:center;font-weight:800;flex:none}
+.summary-grid{display:grid;grid-template-columns:1fr;gap:16px}
 .balance-card{background:var(--blue);color:#fff;border-radius:18px;padding:24px}
 .card-top{font-size:12px;letter-spacing:1px;font-weight:700;opacity:.85}
 .balance{font:800 clamp(30px,4vw,42px) Manrope;margin:14px 0 2px}
-.balance-card p{margin:0;font-size:13px;opacity:.85}
-.balance-actions{margin-top:18px}
-.mini-stat{border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
-.mini-stat small{color:var(--muted);font-size:13px}.mini-stat strong{font:800 24px Manrope}
+.balance-actions{margin-top:20px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.balance-actions .btn{display:flex;align-items:center;justify-content:center;gap:9px;padding:15px 12px;border-radius:14px;font-size:15px;font-weight:800;letter-spacing:.3px}
+.btn-fund{background:#fff;color:var(--blue-d);box-shadow:0 6px 18px rgba(0,0,0,.14)}
+.btn-fund:hover{background:var(--l3)}
+.btn-history{background:rgba(255,255,255,.18);color:#fff;border:2px solid #fff!important}
+.btn-history:hover{background:rgba(255,255,255,.28)}
 .section-block{margin-top:36px}
 .section-heading{display:flex;align-items:end;justify-content:space-between}
 .section-heading h2{font:800 22px Manrope;margin:0}
@@ -89,5 +97,5 @@ th{font-size:12px;color:var(--muted);background:var(--l2)}
 @keyframes spin{to{transform:rotate(360deg)}}
 .doc{max-width:760px;padding:48px 24px 70px}
 .doc h1{font:800 34px Manrope;margin:0 0 6px}.doc h2{font:800 20px Manrope;margin:28px 0 6px}
-@media(max-width:860px){.hero{grid-template-columns:1fr}.summary-grid{grid-template-columns:1fr 1fr}.balance-card{grid-column:span 2}.navlink{display:none}}
+@media(max-width:860px){.hero{grid-template-columns:1fr}.navlink{display:none}}
 @media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}}
