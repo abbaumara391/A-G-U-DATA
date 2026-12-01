@@ -1,0 +1,68 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AGU Paystack Test</title>
+</head>
+<body>
+  <h2>A G U DATA — Paystack Initialization Test</h2>
+  <p>This test initializes a ₦100 payment without completing checkout.</p>
+
+  <button id="testBtn">Test Paystack Initialization</button>
+  <pre id="result">Ready.</pre>
+
+  <script src="./config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <script>
+    const config = window.AGU_CONFIG;
+
+    const supabase = window.supabase.createClient(
+      config.SUPABASE_URL,
+      config.SUPABASE_PUBLISHABLE_KEY
+    );
+
+    const result = document.getElementById("result");
+    const button = document.getElementById("testBtn");
+
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      result.textContent = "Checking your existing login...";
+
+      try {
+        const { data: sessionData, error: sessionError } =
+          await supabase.auth.getSession();
+
+        if (sessionError) throw sessionError;
+
+        if (!sessionData.session) {
+          throw new Error(
+            "No active session found. Sign in to A G U DATA first."
+          );
+        }
+
+        result.textContent =
+          "Signed in. Initializing ₦100 test request...";
+
+        const { data, error } = await supabase.functions.invoke(
+          "paystack-initialize",
+          {
+            body: { amount: 100 }
+          }
+        );
+
+        if (error) throw error;
+
+        result.textContent = JSON.stringify(data, null, 2);
+
+      } catch (error) {
+        result.textContent = "TEST ERROR: " + error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
