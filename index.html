@@ -22,6 +22,9 @@
 <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></symbol>
 <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+<symbol id="i-fund" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></symbol>
+<symbol id="i-history" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
 </defs></svg>
 
 <header class="topbar">
@@ -30,8 +33,13 @@
     <a class="navlink" href="#services">Services</a>
     <a class="navlink" href="#how">How it works</a>
     <a class="navlink" href="contact.html">Contact</a>
-    <button id="logoutBtn" class="btn btn-ghost hidden" type="button">Sign out</button>
+    <button id="menuBtn" class="menu-btn hidden" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menuPanel"><svg class="ic"><use href="#i-menu"/></svg></button>
   </nav>
+  <div id="menuPanel" class="menu-panel hidden">
+    <div class="menu-item"><span class="avatar" id="avatar">A</span><span><b>Customer account</b><small id="userEmail"></small></span></div>
+    <div class="menu-item"><span class="menu-icon"><svg class="ic"><use href="#i-check"/></svg></span><span><b>Status</b><small>Account active</small></span></div>
+    <button id="logoutBtn" class="btn btn-ghost full" type="button">Sign out</button>
+  </div>
 </header>
 
 <main>
@@ -80,7 +88,6 @@
         <article class="service-card"><span class="service-icon"><svg class="ic"><use href="#i-phone"/></svg></span><b>Airtime &amp; Data</b><small>Mobile top-ups and data bundles</small><span class="service-state">Planned</span></article>
         <article class="service-card"><span class="service-icon"><svg class="ic"><use href="#i-bolt"/></svg></span><b>Bills &amp; Utilities</b><small>Electricity and TV subscriptions</small><span class="service-state">Planned</span></article>
         <article class="service-card"><span class="service-icon"><svg class="ic"><use href="#i-cap"/></svg></span><b>Education PINs</b><small>WAEC, NECO, JAMB and more</small><span class="service-state">Planned</span></article>
-        <article class="service-card"><span class="service-icon"><svg class="ic"><use href="#i-gift"/></svg></span><b>Gift Cards</b><small>Digital gift card products</small><span class="service-state">Planned</span></article>
       </div>
     </div>
   </div>
@@ -100,20 +107,19 @@
 
 <section id="dashboardView" class="hidden wrap">
   <div class="welcome-row">
-    <div><h1>Welcome, <span id="userName">Member</span></h1><p class="muted">Your credit, services and purchases in one place.</p></div>
-    <div class="member-badge"><span class="avatar" id="avatar">A</span><span><b>Customer account</b><small id="userEmail"></small></span></div>
+    <div><h1>Welcome, <span id="userName">Member</span></h1><p class="muted">Your balance, services and history in one place.</p></div>
   </div>
-  <div class="notice"><b>Credit rules:</b> your credit can only be spent on A G U DATA services. It cannot be withdrawn or sent to other users.</div>
 
   <div class="summary-grid">
     <article class="balance-card">
-      <div class="card-top"><span>CREDIT BALANCE</span></div>
+      <div class="card-top"><span>NGN BALANCE</span></div>
       <div class="balance" id="walletBalance">₦0.00</div>
-      <p>Spendable on A G U DATA services only</p>
-      <div class="balance-actions"><button id="fundWalletBtn" class="btn btn-light" type="button">Add credit</button></div>
+      <div class="balance-actions">
+        <button id="fundWalletBtn" class="btn btn-fund" type="button"><svg class="ic"><use href="#i-fund"/></svg>Fund</button>
+        <button id="historyBtn" class="btn btn-history" type="button"><svg class="ic"><use href="#i-history"/></svg>History</button>
+      </div>
+      <span id="transactionCount" class="hidden">0</span>
     </article>
-    <article class="mini-stat"><span class="stat-icon"><svg class="ic"><use href="#i-list"/></svg></span><small>Purchases and payments</small><strong id="transactionCount">0</strong></article>
-    <article class="mini-stat"><span class="stat-icon"><svg class="ic"><use href="#i-check"/></svg></span><small>Account status</small><strong>Active</strong></article>
   </div>
 
   <section class="section-block">
@@ -122,12 +128,11 @@
       <article class="service-card"><span class="service-icon"><svg class="ic"><use href="#i-phone"/></svg></span><b>Airtime &amp; Data</b><small>Mobile top-ups and data bundles</small><span class="service-state">Planned</span></article>
       <article class="service-card"><span class="service-icon"><svg class="ic"><use href="#i-bolt"/></svg></span><b>Bills &amp; Utilities</b><small>Electricity and TV subscriptions</small><span class="service-state">Planned</span></article>
       <article class="service-card"><span class="service-icon"><svg class="ic"><use href="#i-cap"/></svg></span><b>Education PINs</b><small>WAEC, NECO, JAMB and more</small><span class="service-state">Planned</span></article>
-      <article class="service-card"><span class="service-icon"><svg class="ic"><use href="#i-gift"/></svg></span><b>Gift Cards</b><small>Digital gift card products</small><span class="service-state">Planned</span></article>
     </div>
   </section>
 
-  <section class="section-block">
-    <div class="section-heading"><h2>Recent transactions</h2></div>
+  <section class="section-block" id="history">
+    <div class="section-heading"><h2>History</h2></div>
     <div class="table-wrap"><table>
       <thead><tr><th>Reference</th><th>Service</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead>
       <tbody id="transactionsBody"><tr><td colspan="5" class="empty">No transactions yet.</td></tr></tbody>
@@ -146,7 +151,7 @@
 <div id="fundingOverlay" class="agu-funding-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="fundingTitle">
   <div class="agu-funding-dialog">
     <button id="fundingCloseBtn" class="agu-funding-close" type="button" aria-label="Close">&times;</button>
-    <h2 id="fundingTitle">Add credit</h2>
+    <h2 id="fundingTitle">Fund</h2>
     <p class="muted">You will pay securely on Paystack. Credit can only be spent on A G U DATA services.</p>
     <label for="fundingAmount">Amount in Nigerian naira (NGN)</label>
     <div class="agu-amount-wrap"><span>₦</span><input id="fundingAmount" type="number" inputmode="decimal" min="1" max="999999999999.99" step="0.01" placeholder="1000.00"></div>
@@ -166,6 +171,20 @@
 if(!('IntersectionObserver' in window)||matchMedia('(prefers-reduced-motion: reduce)').matches){els.forEach(function(e){e.classList.add('in')});return}
 var io=new IntersectionObserver(function(en){en.forEach(function(x){if(x.isIntersecting){x.target.classList.add('in');io.unobserve(x.target)}})},{threshold:.15});
 els.forEach(function(e,i){e.style.transitionDelay=(i%3)*90+'ms';io.observe(e)})})();
+</script>
+<script>
+(function(){
+var btn=document.getElementById('menuBtn'),panel=document.getElementById('menuPanel'),dash=document.getElementById('dashboardView');
+function closeMenu(){panel.classList.add('hidden');btn.setAttribute('aria-expanded','false')}
+function sync(){var off=dash.classList.contains('hidden');btn.classList.toggle('hidden',off);if(off)closeMenu()}
+btn.addEventListener('click',function(e){e.stopPropagation();var open=panel.classList.contains('hidden');panel.classList.toggle('hidden',!open);btn.setAttribute('aria-expanded',open?'true':'false')});
+document.addEventListener('click',function(e){if(!panel.contains(e.target)&&!btn.contains(e.target))closeMenu()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu()});
+document.getElementById('logoutBtn').addEventListener('click',closeMenu);
+document.getElementById('historyBtn').addEventListener('click',function(){document.getElementById('history').scrollIntoView({behavior:'smooth'})});
+new MutationObserver(sync).observe(dash,{attributes:true,attributeFilter:['class']});
+sync();
+})();
 </script>
 </body>
 </html>
