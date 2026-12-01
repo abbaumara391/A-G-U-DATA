@@ -1,44 +1,101 @@
-# A G U DATA — Flutter VTU starter
+# A G U DATA
 
-Owner: Umar Mohammed  
-Brand: premium green + dark blue  
-Mode: DEMO ONLY — no live VTU provider or payment integration is connected.
+Buy digital services with your A G U DATA credit balance.
 
-## What is included
-- Flutter Android app shell
-- Dashboard with Data, Airtime, E-PINs, Electricity, Cable TV and Airtime-to-Cash
-- Demo-only purchase request form
-- Local demo transaction history
-- Explicit DEMO status labels
-- Admin dashboard is not included yet; it belongs in the next build phase.
+A G U DATA is a digital services platform project. Customers add credit to their account and spend it on services inside the platform.
 
-## Requirements
-- Flutter SDK (stable)
-- Android Studio and Android SDK
-- An Android device with USB debugging enabled or an Android emulator
+## How credit works
 
-Official setup: https://docs.flutter.dev/platform-integration/android/setup
+- Credit is added to your account balance.
+- Credit can only be spent on eligible A G U DATA services.
+- Credit cannot be withdrawn to a bank account or mobile money account.
+- Credit cannot be transferred to other users.
+- Credit is not a currency, coin or stored-value product.
 
-## Run
-1. Install Flutter and Android Studio.
-2. Open a terminal in this folder.
-3. Run `flutter create . --platforms android`
-4. Run `flutter pub get`
-5. Run `flutter run`
+## Planned services
 
-To create an APK after testing:
-`flutter build apk --debug`
+- Airtime
+- Data bundles
+- Electricity payments
+- Cable television
+- Educational examination PINs
+- Gift cards
 
-This starter does not contain provider credentials, a payment gateway, a real wallet ledger,
-or live money movement. Never label demo transactions as successful live transactions.
+## Account features
 
-## Next production phases
-1. Supabase Auth + database + Row Level Security.
-2. Server-side transaction creation, idempotency and immutable ledger.
-3. VTU provider sandbox/test integration, if offered; otherwise controlled provider testing
-   without real customer money.
-4. Payment gateway test mode and verified signed webhooks.
-5. Admin dashboard with MFA, roles and audit log.
-6. Airtime conversion provider agreement and fraud review. Data-to-cash only if a legitimate
-   provider/resale partner supports it.
-7. Security review, reconciliation tests and live launch checklist.
+- Account registration and secure login
+- Customer profile
+- Credit balance dashboard
+- Transaction history
+
+## Current development status
+
+Built so far:
+
+- Responsive website interface
+- Supabase authentication
+- Customer registration and login
+- Credit balance database connection
+- Transaction history interface
+- Service listing interface
+- Progressive Web App foundation
+- Public pages: Terms, Privacy Policy, Refund Policy, Contact
+
+IMPORTANT: The platform is under development. Services are listed as planned and are not yet available. Online payment processing is not active until the payment provider has approved the business and the integration is complete. Do not send money to this platform.
+
+## Project files
+
+| File | Purpose |
+|------|---------|
+| index.html | Main application interface |
+| styles.css | Website design |
+| app.js | Application logic |
+| config.js | Supabase browser configuration |
+| terms.html | Terms of Service |
+| privacy.html | Privacy Policy |
+| refunds.html | Refund Policy |
+| contact.html | Contact page |
+| manifest.json | Progressive Web App settings |
+| sw.js | Service worker (offline cache) |
+| README.md | Project documentation |
+
+## Technology
+
+- HTML
+- CSS
+- JavaScript
+- Supabase
+- GitHub Pages
+
+## Deployment (GitHub Pages)
+
+1. Open the repository Settings.
+2. Open Pages.
+3. Select Deploy from a branch.
+4. Select the main branch and the root folder.
+5. Save and wait for GitHub Pages to publish the site.
+
+## Supabase configuration
+
+In Supabase, open Authentication, then URL Configuration:
+
+1. Set the Site URL to your published GitHub Pages address.
+2. Add the same address to Redirect URLs.
+3. Test registration, email confirmation and login.
+
+## Security
+
+The Supabase publishable key is intended for browser use.
+
+Never expose:
+
+- Supabase service-role keys
+- Database passwords
+- Secret API keys
+- Payment provider secret keys
+
+All credit changes must go through trusted server-side functions and be recorded in a secure ledger. The database must not allow withdrawals or user-to-user transfers of credit.
+
+## Contact
+
+See contact.html for official support details.
