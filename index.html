@@ -1,10 +1,11 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#ffffff">
-<meta name="description" content="A G U DATA: buy airtime, data and bills with credit you add through Paystack.">
+<meta name="theme-color" content="#1268d5">
+<meta name="description" content="A G U DATA: airtime, data and bills from one balance.">
 <title>A G U DATA</title>
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="styles.css">
@@ -13,7 +14,9 @@
 <script defer src="app.js"></script>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
 <symbol id="i-phone" viewBox="0 0 24 24"><path d="M8 2h8a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2"/></symbol>
 <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
 <symbol id="i-cap" viewBox="0 0 24 24"><path d="m2 9 10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5"/></symbol>
@@ -25,25 +28,40 @@
 <symbol id="i-fund" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></symbol>
 <symbol id="i-history" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
 <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
-</defs></svg>
+</defs>
+</svg>
 
 <header class="topbar">
-  <a class="brand" href="index.html"><span class="brand-mark"><svg class="ic"><use href="#i-bolt"/></svg></span><b>A G U DATA</b></a>
+  <a class="brand" href="index.html">
+    <span class="brand-mark"><svg class="ic"><use href="#i-bolt"/></svg></span>
+    <b>A G U DATA</b>
+  </a>
+
   <nav class="top-actions">
     <a class="navlink" href="#services">Services</a>
     <a class="navlink" href="#how">How it works</a>
     <a class="navlink" href="contact.html">Contact</a>
-    <button id="menuBtn" class="menu-btn hidden" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menuPanel"><svg class="ic"><use href="#i-menu"/></svg></button>
+    <button id="menuBtn" class="menu-btn hidden" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menuPanel">
+      <svg class="ic"><use href="#i-menu"/></svg>
+    </button>
   </nav>
+
   <div id="menuPanel" class="menu-panel hidden">
-    <div class="menu-item"><span class="avatar" id="avatar">A</span><span><b>Customer account</b><small id="userEmail"></small></span></div>
-    <div class="menu-item"><span class="menu-icon"><svg class="ic"><use href="#i-check"/></svg></span><span><b>Status</b><small>Account active</small></span></div>
+    <div class="menu-item">
+      <span class="avatar" id="avatar">A</span>
+      <span><b>Customer account</b><small id="userEmail"></small></span>
+    </div>
+    <div class="menu-item">
+      <span class="menu-icon"><svg class="ic"><use href="#i-check"/></svg></span>
+      <span><b>Status</b><small>Account active</small></span>
+    </div>
     <button id="logoutBtn" class="btn btn-ghost full" type="button">Sign out</button>
   </div>
 </header>
 
 <main>
 <section id="authView">
+
   <div class="layer l1">
     <div class="wrap hero">
       <div class="reveal">
@@ -55,18 +73,22 @@
           <li><svg class="ic"><use href="#i-wallet"/></svg>Credit is for A G U DATA services only</li>
         </ul>
       </div>
+
       <div class="auth-card reveal">
         <div class="tabs">
           <button class="tab active" data-tab="login" type="button">Sign in</button>
           <button class="tab" data-tab="signup" type="button">Create account</button>
         </div>
+
         <div id="authMessage" class="message hidden" role="status"></div>
+
         <form id="loginForm" class="auth-form">
           <h2>Welcome back</h2>
           <label>Email address<input type="email" id="loginEmail" autocomplete="email" required placeholder="you@example.com"></label>
           <label>Password<input type="password" id="loginPassword" autocomplete="current-password" required placeholder="Enter your password"></label>
           <button class="btn btn-primary full" type="submit">Sign in</button>
         </form>
+
         <form id="signupForm" class="auth-form hidden">
           <h2>Create your account</h2>
           <label>Full name<input id="signupName" autocomplete="name" required maxlength="100" placeholder="Your full name"></label>
@@ -85,9 +107,24 @@
       <h2 class="reveal">What you can buy</h2>
       <p class="muted reveal">Services are added as supplier connections go live. Each card shows its current status.</p>
       <div class="services-grid reveal">
-        <article class="service-card"><span class="service-icon"><svg class="ic"><use href="#i-phone"/></svg></span><b>Airtime &amp; Data</b><small>Mobile top-ups and data bundles</small><span class="service-state">Planned</span></article>
-        <article class="service-card"><span class="service-icon"><svg class="ic"><use href="#i-bolt"/></svg></span><b>Bills &amp; Utilities</b><small>Electricity and TV subscriptions</small><span class="service-state">Planned</span></article>
-        <article class="service-card"><span class="service-icon"><svg class="ic"><use href="#i-cap"/></svg></span><b>Education PINs</b><small>WAEC, NECO, JAMB and more</small><span class="service-state">Planned</span></article>
+        <article class="service-card">
+          <span class="service-icon"><svg class="ic"><use href="#i-phone"/></svg></span>
+          <b>Airtime &amp; Data</b>
+          <small>Mobile top-ups and data bundles</small>
+          <span class="service-state">Planned</span>
+        </article>
+        <article class="service-card">
+          <span class="service-icon"><svg class="ic"><use href="#i-bolt"/></svg></span>
+          <b>Bills &amp; Utilities</b>
+          <small>Electricity and TV subscriptions</small>
+          <span class="service-state">Planned</span>
+        </article>
+        <article class="service-card">
+          <span class="service-icon"><svg class="ic"><use href="#i-cap"/></svg></span>
+          <b>Education PINs</b>
+          <small>WAEC, NECO, JAMB and more</small>
+          <span class="service-state">Planned</span>
+        </article>
       </div>
     </div>
   </div>
@@ -106,8 +143,12 @@
 </section>
 
 <section id="dashboardView" class="hidden wrap">
+
   <div class="welcome-row">
-    <div><h1>Welcome, <span id="userName">Member</span></h1><p class="muted">Your balance, services and history in one place.</p></div>
+    <div>
+      <h1>Welcome, <span id="userName">Member</span></h1>
+      <p class="muted">Your balance, services and history in one place.</p>
+    </div>
   </div>
 
   <div class="summary-grid">
@@ -115,36 +156,84 @@
       <div class="card-top"><span>NGN BALANCE</span></div>
       <div class="balance" id="walletBalance">₦0.00</div>
       <div class="balance-actions">
-        <button id="fundWalletBtn" class="btn btn-fund" type="button"><svg class="ic"><use href="#i-fund"/></svg>Fund</button>
-        <button id="historyBtn" class="btn btn-history" type="button"><svg class="ic"><use href="#i-history"/></svg>History</button>
+        <button id="fundWalletBtn" class="btn btn-fund" type="button">
+          <svg class="ic"><use href="#i-fund"/></svg>Fund
+        </button>
+        <button id="historyBtn" class="btn btn-history" type="button">
+          <svg class="ic"><use href="#i-history"/></svg>History
+        </button>
       </div>
       <span id="transactionCount" class="hidden">0</span>
     </article>
   </div>
 
-  <section class="section-block">
-    <div class="section-heading"><h2>Services</h2><span class="coming-tag">Availability varies</span></div>
-    <div id="servicesGrid" class="services-grid">
-      <article class="service-card"><span class="service-icon"><svg class="ic"><use href="#i-phone"/></svg></span><b>Airtime &amp; Data</b><small>Mobile top-ups and data bundles</small><span class="service-state">Planned</span></article>
-      <article class="service-card"><span class="service-icon"><svg class="ic"><use href="#i-bolt"/></svg></span><b>Bills &amp; Utilities</b><small>Electricity and TV subscriptions</small><span class="service-state">Planned</span></article>
-      <article class="service-card"><span class="service-icon"><svg class="ic"><use href="#i-cap"/></svg></span><b>Education PINs</b><small>WAEC, NECO, JAMB and more</small><span class="service-state">Planned</span></article>
+  <!-- TRANSACTION HISTORY MOVED HERE -->
+  <section class="section-block" id="history">
+    <div class="section-heading">
+      <h2>Transaction History</h2>
+      <span class="coming-tag">Recent activity</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Reference</th>
+            <th>Service</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th>Date</th>
+          </tr>
+        </thead>
+        <tbody id="transactionsBody">
+          <tr><td colspan="5" class="empty">No transactions recorded yet.</td></tr>
+        </tbody>
+      </table>
     </div>
   </section>
 
-  <section class="section-block" id="history">
-    <div class="section-heading"><h2>History</h2></div>
-    <div class="table-wrap"><table>
-      <thead><tr><th>Reference</th><th>Service</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead>
-      <tbody id="transactionsBody"><tr><td colspan="5" class="empty">No transactions yet.</td></tr></tbody>
-    </table></div>
+  <!-- SERVICES NOW FOLLOW HISTORY -->
+  <section class="section-block" id="dashboardServices">
+    <div class="section-heading">
+      <h2>Services</h2>
+      <span class="coming-tag">Availability varies</span>
+    </div>
+
+    <div id="servicesGrid" class="services-grid">
+      <article class="service-card">
+        <span class="service-icon"><svg class="ic"><use href="#i-phone"/></svg></span>
+        <b>Airtime &amp; Data</b>
+        <small>Mobile top-ups and data bundles</small>
+        <span class="service-state">Planned</span>
+      </article>
+
+      <article class="service-card">
+        <span class="service-icon"><svg class="ic"><use href="#i-bolt"/></svg></span>
+        <b>Bills &amp; Utilities</b>
+        <small>Electricity and TV subscriptions</small>
+        <span class="service-state">Planned</span>
+      </article>
+
+      <article class="service-card">
+        <span class="service-icon"><svg class="ic"><use href="#i-cap"/></svg></span>
+        <b>Education PINs</b>
+        <small>WAEC, NECO, JAMB and more</small>
+        <span class="service-state">Planned</span>
+      </article>
+    </div>
   </section>
+
 </section>
 </main>
 
 <footer class="site-footer">
   <div class="wrap">
     <b>A G U DATA</b>
-    <nav><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="refunds.html">Refunds</a><a href="contact.html">Contact</a></nav>
+    <nav>
+      <a href="terms.html">Terms</a>
+      <a href="privacy.html">Privacy</a>
+      <a href="refunds.html">Refunds</a>
+      <a href="contact.html">Contact</a>
+    </nav>
   </div>
 </footer>
 
@@ -154,7 +243,10 @@
     <h2 id="fundingTitle">Fund</h2>
     <p class="muted">You will pay securely on Paystack. Credit can only be spent on A G U DATA services.</p>
     <label for="fundingAmount">Amount in Nigerian naira (NGN)</label>
-    <div class="agu-amount-wrap"><span>₦</span><input id="fundingAmount" type="number" inputmode="decimal" min="1" max="999999999999.99" step="0.01" placeholder="1000.00"></div>
+    <div class="agu-amount-wrap">
+      <span>₦</span>
+      <input id="fundingAmount" type="number" inputmode="decimal" min="1" max="999999999999.99" step="0.01" placeholder="1000.00">
+    </div>
     <div id="fundingMessage" class="agu-funding-message" role="status" aria-live="polite"></div>
     <div class="agu-funding-actions">
       <button id="startFundingBtn" class="btn btn-primary full" type="button">Continue to Paystack</button>
@@ -164,27 +256,77 @@
   </div>
 </div>
 
-<div id="loading" class="loading hidden"><span class="spinner"></span><span>Connecting securely…</span></div>
+<div id="loading" class="loading hidden">
+  <span class="spinner"></span>
+  <span>Connecting securely…</span>
+</div>
 
 <script>
-(function(){var els=document.querySelectorAll('.reveal');
-if(!('IntersectionObserver' in window)||matchMedia('(prefers-reduced-motion: reduce)').matches){els.forEach(function(e){e.classList.add('in')});return}
-var io=new IntersectionObserver(function(en){en.forEach(function(x){if(x.isIntersecting){x.target.classList.add('in');io.unobserve(x.target)}})},{threshold:.15});
-els.forEach(function(e,i){e.style.transitionDelay=(i%3)*90+'ms';io.observe(e)})})();
-</script>
-<script>
 (function(){
-var btn=document.getElementById('menuBtn'),panel=document.getElementById('menuPanel'),dash=document.getElementById('dashboardView');
-function closeMenu(){panel.classList.add('hidden');btn.setAttribute('aria-expanded','false')}
-function sync(){var off=dash.classList.contains('hidden');btn.classList.toggle('hidden',off);if(off)closeMenu()}
-btn.addEventListener('click',function(e){e.stopPropagation();var open=panel.classList.contains('hidden');panel.classList.toggle('hidden',!open);btn.setAttribute('aria-expanded',open?'true':'false')});
-document.addEventListener('click',function(e){if(!panel.contains(e.target)&&!btn.contains(e.target))closeMenu()});
-document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu()});
-document.getElementById('logoutBtn').addEventListener('click',closeMenu);
-document.getElementById('historyBtn').addEventListener('click',function(){document.getElementById('history').scrollIntoView({behavior:'smooth'})});
-new MutationObserver(sync).observe(dash,{attributes:true,attributeFilter:['class']});
-sync();
+  var els = document.querySelectorAll('.reveal');
+  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    els.forEach(function(e){e.classList.add('in')});
+    return;
+  }
+  var io = new IntersectionObserver(function(entries){
+    entries.forEach(function(entry){
+      if(entry.isIntersecting){
+        entry.target.classList.add('in');
+        io.unobserve(entry.target);
+      }
+    });
+  },{threshold:.15});
+  els.forEach(function(e,i){
+    e.style.transitionDelay = (i%3)*90+'ms';
+    io.observe(e);
+  });
 })();
 </script>
+
+<script>
+(function(){
+  var btn = document.getElementById('menuBtn');
+  var panel = document.getElementById('menuPanel');
+  var dash = document.getElementById('dashboardView');
+  var historyBtn = document.getElementById('historyBtn');
+  var history = document.getElementById('history');
+
+  function closeMenu(){
+    panel.classList.add('hidden');
+    btn.setAttribute('aria-expanded','false');
+  }
+
+  function sync(){
+    var off = dash.classList.contains('hidden');
+    btn.classList.toggle('hidden',off);
+    if(off) closeMenu();
+  }
+
+  btn.addEventListener('click',function(e){
+    e.stopPropagation();
+    var open = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden',!open);
+    btn.setAttribute('aria-expanded',open?'true':'false');
+  });
+
+  document.addEventListener('click',function(e){
+    if(!panel.contains(e.target)&&!btn.contains(e.target)) closeMenu();
+  });
+
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape') closeMenu();
+  });
+
+  document.getElementById('logoutBtn').addEventListener('click',closeMenu);
+
+  historyBtn.addEventListener('click',function(){
+    history.scrollIntoView({behavior:'smooth',block:'start'});
+  });
+
+  new MutationObserver(sync).observe(dash,{attributes:true,attributeFilter:['class']});
+  sync();
+})();
+</script>
+
 </body>
 </html>
