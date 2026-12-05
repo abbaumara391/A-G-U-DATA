@@ -1,21 +1,39 @@
 
 /* =========================================================
-   A G U DATA — DASHBOARD APPLICATION
-   Supabase Authentication, Wallet, Paystack and Transactions
+   A G U DATA — SECURE DASHBOARD APPLICATION
+   Supabase Authentication
+   App Passcode and Unlock Sessions
+   Wallet, Paystack and Protected Transactions
    ========================================================= */
 
 (() => {
   "use strict";
 
-  const CONFIG_FILE = "./config.js";
   const PENDING_REFERENCE_KEY = "agu_pending_funding_reference";
-  const PAGE_SIZE = 10;
+  const ADVERTISEMENT_INTERVAL = 3500;
+
+  const SECURITY_SETUP_FUNCTION = "agu-security-setup";
+  const PASSCODE_SETUP_FUNCTION = "agu-passcode-setup";
+  const PASSCODE_VERIFY_FUNCTION = "agu-passcode-verify";
+  const UNLOCK_VALIDATE_FUNCTION = "agu-validate-unlock-session";
+  const WALLET_FUNCTION = "wallet-overview";
+  const HISTORY_FUNCTION = "agu-transaction-history";
 
   let supabaseClient = null;
   let currentUser = null;
-  let historyPage = 1;
-  let historyHasNext = false;
-  let isLoadingHistory = false;
+
+  let unlockToken = null;
+  let unlockExpiresAt = 0;
+
+  let recentTransactions = [];
+  let recentIndex = 0;
+
+  let historyLoading = false;
+  let dashboardLoading = false;
+  let authFlowInProgress = false;
+
+  let advertisementIndex = 0;
+  let advertisementTimer = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -81,11 +99,15 @@
     if (!button) return;
 
     if (loading) {
-      button.dataset.originalText = button.textContent;
+      if (!button.dataset.originalText) {
+        button.dataset.originalText = button.textContent;
+      }
+
       button.disabled = true;
       button.textContent = loadingText;
     } else {
       button.disabled = false;
+
       if (button.dataset.originalText) {
         button.textContent = button.dataset.originalText;
         delete button.dataset.originalText;
@@ -93,32 +115,116 @@
     }
   }
 
-  function showDashboard() {
+  function getFunctionError(error, data) {
+    return (
+      data?.message ||
+      data?.error ||
+      error?.message ||
+      "The request could not be completed."
+    );
+  }
+
+  function getTransactions(data) {
+    if (Array.isArray(data)) return data;
+    if (Array.isArray(data?.transactions)) return data.transactions;
+    if (Array.isArray(data?.data?.transactions)) {
+      return data.data.transactions;
+    }
+    if (Array.isArray(data?.data)) return data.data;
+
+    return [];
+  }
+
+  function clearUnlockSession() {
+    unlockToken = null;
+    unlockExpiresAt = 0;
+  }
+
+  function hasValidLocalUnlock() {
+    return Boolean(
+      unlockToken &&
+      unlockExpiresAt > Date.now()
+    );
+  }
+
+  function requireUnlock() {
+    if (hasValidLocalUnlock()) return true;
+
+    clearUnlockSession();
+    showSecurityScreen("unlock");
+
+    return false;
+  }
+
+  // ---------------------------------------------------------
+  // SCREEN MANAGEMENT
+  // ---------------------------------------------------------
+
+  function hideAllMainScreens() {
     if ($("authView")) $("authView").hidden = true;
-    if ($("dashboardView")) $("dashboardView").hidden = false;
+    if ($("securityView")) $("securityView").hidden = true;
+    if ($("dashboardView")) $("dashboardView").hidden = true;
   }
 
   function showAuthentication() {
-    if ($("dashboardView")) $("dashboardView").hidden = true;
+    hideAllMainScreens();
+
     if ($("authView")) $("authView").hidden = false;
   }
 
+  function showSecurityScreen(mode) {
+    hideAllMainScreens();
+
+    if ($("securityView")) $("securityView").hidden = false;
+
+    const setupForm = $("passcodeSetupForm");
+    const unlockForm = $("passcodeUnlockForm");
+
+    if (setupForm) setupForm.hidden = mode !== "setup";
+    if (unlockForm) unlockForm.hidden = mode !== "unlock";
+
+    if (mode === "setup") {
+      showMessage("passcodeSetupMessage", "");
+      $("newPasscode")?.focus();
+    } else {
+      showMessage("passcodeUnlockMessage", "");
+      $("unlockPasscode")?.focus();
+    }
+  }
+
+  function showDashboard() {
+    if (!hasValidLocalUnlock()) {
+      showSecurityScreen("unlock");
+      return;
+    }
+
+    hideAllMainScreens();
+
+    if ($("dashboardView")) $("dashboardView").hidden = false;
+  }
+
+  function showDashboardHome() {
+    if (!requireUnlock()) return;
+
+    if ($("historyView")) $("historyView").hidden = true;
+    if ($("dashboardHome")) $("dashboardHome").hidden = false;
+    if ($("siteFooter")) $("siteFooter").hidden = false;
+    if ($("menuPanel")) $("menuPanel").hidden = true;
+  }
+
   // ---------------------------------------------------------
-  // LOAD CONFIGURATION AND INITIALIZE SUPABASE
+  // SUPABASE INITIALIZATION
   // ---------------------------------------------------------
 
-  function loadConfigFile() {
-    return new Promise((resolve, reject) => {
-      if (window.AGU_CONFIG) {
-        resolve();
-        return;
-      }
+  async function loadConfigFile() {
+    if (window.AGU_CONFIG) return;
 
+    await new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = CONFIG_FILE;
+      script.src = "./config.js";
       script.onload = resolve;
       script.onerror = () => reject(
-        new Error("Could not load config.js. Check that the file exists.")
+        new Error("Could not load config.js.")
       );
 
       document.head.appendChild(script);
@@ -130,7 +236,8 @@
 
     const config = window.AGU_CONFIG;
 
-    if (!config?.SUPABASE_URL || !config?.SUPABASE_PUBLISHABLE_KEY) {
+    if (!config?.SUPABASE_URL ||
+        !config?.SUPABASE_PUBLISHABLE_KEY) {
       throw new Error(
         "Supabase configuration is missing. Check config.js."
       );
@@ -173,6 +280,240 @@
   }
 
   // ---------------------------------------------------------
+  // AUTHENTICATED EDGE FUNCTION HELPER
+  // ---------------------------------------------------------
+
+  async function invokeFunction(functionName, body = {}) {
+    if (!supabaseClient) {
+      throw new Error("Supabase is not initialized.");
+    }
+
+    const { data, error } =
+      await supabaseClient.functions.invoke(functionName, {
+        body
+      });
+
+    if (error) {
+      throw new Error(
+        data?.message ||
+        data?.error ||
+        error.message ||
+        `${functionName} request failed.`
+      );
+    }
+
+    if (data?.success === false) {
+      throw new Error(getFunctionError(null, data));
+    }
+
+    return data;
+  }
+
+  // ---------------------------------------------------------
+  // SECURITY STATUS
+  // ---------------------------------------------------------
+
+  async function prepareSecurityScreen() {
+    if (!currentUser) {
+      showAuthentication();
+      return;
+    }
+
+    clearUnlockSession();
+    showSecurityScreen("unlock");
+
+    try {
+      const data = await invokeFunction(
+        SECURITY_SETUP_FUNCTION
+      );
+
+      if (data?.next_step === "setup_passcode") {
+        showSecurityScreen("setup");
+        return;
+      }
+
+      if (data?.next_step === "security_check") {
+        showSecurityScreen("unlock");
+        return;
+      }
+
+      if (data?.passcode_configured === false) {
+        showSecurityScreen("setup");
+        return;
+      }
+
+      if (data?.passcode_configured === true) {
+        showSecurityScreen("unlock");
+        return;
+      }
+
+      throw new Error(
+        "Unexpected security status response. Please contact support."
+      );
+
+    } catch (error) {
+      console.error("Security status error:", error);
+
+      showSecurityScreen("unlock");
+
+      showMessage(
+        "passcodeUnlockMessage",
+        "Security status could not be checked: " + error.message,
+        true
+      );
+    }
+  }
+
+  // ---------------------------------------------------------
+  // FIRST-TIME PASSCODE SETUP
+  // ---------------------------------------------------------
+
+  async function handlePasscodeSetup(event) {
+    event.preventDefault();
+
+    if (!currentUser) {
+      showAuthentication();
+      return;
+    }
+
+    const passcode = $("newPasscode")?.value || "";
+    const confirmPasscode = $("confirmPasscode")?.value || "";
+
+    if (!/^\d{6}$/.test(passcode)) {
+      showMessage(
+        "passcodeSetupMessage",
+        "Enter exactly six digits.",
+        true
+      );
+      return;
+    }
+
+    if (passcode !== confirmPasscode) {
+      showMessage(
+        "passcodeSetupMessage",
+        "The two passcodes do not match.",
+        true
+      );
+      return;
+    }
+
+    const button = $("passcodeSetupForm")
+      ?.querySelector('button[type="submit"]');
+
+    setButtonLoading(button, true, "Saving passcode...");
+
+    try {
+      await invokeFunction(PASSCODE_SETUP_FUNCTION, {
+        passcode,
+        confirmPasscode
+      });
+
+      $("passcodeSetupForm")?.reset();
+
+      showMessage(
+        "passcodeSetupMessage",
+        "Passcode saved. Please unlock your dashboard."
+      );
+
+      showSecurityScreen("unlock");
+
+    } catch (error) {
+      console.error("Passcode setup error:", error);
+
+      showMessage(
+        "passcodeSetupMessage",
+        error.message,
+        true
+      );
+    } finally {
+      setButtonLoading(button, false);
+    }
+  }
+
+  // ---------------------------------------------------------
+  // PASSCODE VERIFICATION
+  // ---------------------------------------------------------
+
+  async function unlockDashboard(passcode) {
+    const data = await invokeFunction(
+      PASSCODE_VERIFY_FUNCTION,
+      { passcode }
+    );
+
+    const token = data?.unlock_token;
+
+    if (!token) {
+      throw new Error(
+        "The security service did not return an unlock token."
+      );
+    }
+
+    const expiresIn = Number(data?.expires_in || 600);
+
+    if (!Number.isFinite(expiresIn) ||
+        expiresIn <= 0 ||
+        expiresIn > 600) {
+      throw new Error("Invalid unlock session expiry.");
+    }
+
+    unlockToken = token;
+
+    unlockExpiresAt = Date.now() + expiresIn * 1000;
+
+    // Confirm the newly issued token with the server.
+    await invokeFunction(UNLOCK_VALIDATE_FUNCTION, {
+      unlock_token: unlockToken
+    });
+
+    showDashboard();
+
+    await enterDashboard();
+  }
+
+  async function handlePasscodeUnlock(event) {
+    event.preventDefault();
+
+    if (!currentUser) {
+      showAuthentication();
+      return;
+    }
+
+    const passcode = $("unlockPasscode")?.value || "";
+
+    if (!/^\d{6}$/.test(passcode)) {
+      showMessage(
+        "passcodeUnlockMessage",
+        "Enter your six-digit passcode.",
+        true
+      );
+      return;
+    }
+
+    const button = $("passcodeUnlockForm")
+      ?.querySelector('button[type="submit"]');
+
+    setButtonLoading(button, true, "Verifying passcode...");
+
+    try {
+      await unlockDashboard(passcode);
+      $("passcodeUnlockForm")?.reset();
+
+    } catch (error) {
+      console.error("Passcode verification error:", error);
+
+      clearUnlockSession();
+
+      showMessage(
+        "passcodeUnlockMessage",
+        error.message,
+        true
+      );
+    } finally {
+      setButtonLoading(button, false);
+    }
+  }
+
+  // ---------------------------------------------------------
   // SIGN UP
   // ---------------------------------------------------------
 
@@ -197,32 +538,37 @@
       return;
     }
 
-    const button = $("signupForm")?.querySelector('button[type="submit"]');
+    const button = $("signupForm")
+      ?.querySelector('button[type="submit"]');
+
     setButtonLoading(button, true, "Creating account...");
 
     try {
-      const { data, error } = await supabaseClient.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            full_name: name
+      const { data, error } =
+        await supabaseClient.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              full_name: name
+            }
           }
-        }
-      });
+        });
 
       if (error) throw error;
 
-      if (data.session) {
+      if (data.session && data.user) {
         currentUser = data.user;
-        await enterDashboard();
+        await prepareSecurityScreen();
       } else {
         showMessage(
           "signupMessage",
-          "Account created. Check your email to confirm your account, then log in."
+          "Account created. Confirm your email before logging in."
         );
+
         $("signupForm")?.reset();
       }
+
     } catch (error) {
       showMessage("signupMessage", error.message, true);
     } finally {
@@ -241,11 +587,17 @@
     const password = $("loginPassword")?.value;
 
     if (!email || !password) {
-      showMessage("loginMessage", "Enter your email and password.", true);
+      showMessage(
+        "loginMessage",
+        "Enter your email and password.",
+        true
+      );
       return;
     }
 
-    const button = $("loginForm")?.querySelector('button[type="submit"]');
+    const button = $("loginForm")
+      ?.querySelector('button[type="submit"]');
+
     setButtonLoading(button, true, "Logging in...");
 
     try {
@@ -258,7 +610,9 @@
       if (error) throw error;
 
       currentUser = data.user;
-      await enterDashboard();
+
+      await prepareSecurityScreen();
+
     } catch (error) {
       showMessage("loginMessage", error.message, true);
     } finally {
@@ -273,22 +627,33 @@
   async function handleLogout() {
     if (!supabaseClient) return;
 
+    clearUnlockSession();
+
     try {
       const { error } = await supabaseClient.auth.signOut();
+
       if (error) throw error;
 
       currentUser = null;
-      showAuthentication();
+      recentTransactions = [];
+
+      stopAdvertisementCarousel();
+
       $("loginForm")?.reset();
       $("signupForm")?.reset();
+      $("passcodeSetupForm")?.reset();
+      $("passcodeUnlockForm")?.reset();
+
+      showAuthentication();
       showLoginForm();
+
     } catch (error) {
       alert("Logout failed: " + error.message);
     }
   }
 
   // ---------------------------------------------------------
-  // PROFILE AND CUSTOMER GREETING
+  // PROFILE
   // ---------------------------------------------------------
 
   async function loadProfile() {
@@ -312,6 +677,7 @@
       if ($("welcomeName")) {
         $("welcomeName").textContent = firstName(name);
       }
+
     } catch (error) {
       console.error("Profile loading error:", error);
 
@@ -328,22 +694,22 @@
 
   // ---------------------------------------------------------
   // WALLET BALANCE
+  // Requires valid app unlock token.
   // ---------------------------------------------------------
 
   async function loadWallet() {
-    if (!currentUser) return;
+    if (!currentUser || !requireUnlock()) return;
 
     try {
-      const { data, error } =
-        await supabaseClient.functions.invoke("wallet-overview");
+      const data = await invokeFunction(WALLET_FUNCTION, {
+        unlock_token: unlockToken
+      });
 
-      if (error) throw error;
-
-      if (data?.success === false) {
-        throw new Error(data.message || "Could not load wallet.");
-      }
-
-      const wallet = data?.wallet || data?.data?.wallet || data?.data || data;
+      const wallet =
+        data?.wallet ||
+        data?.data?.wallet ||
+        data?.data ||
+        data;
 
       const balance =
         wallet?.balance ??
@@ -352,11 +718,31 @@
         0;
 
       if ($("walletBalance")) {
-        $("walletBalance").textContent = formatMoney(balance, "NGN");
+        $("walletBalance").textContent =
+          formatMoney(balance, "NGN");
       }
+
     } catch (error) {
       console.error("Wallet loading error:", error);
-      showMessage("transactionsMessage", "Wallet information could not be refreshed.", true);
+
+      if (
+        /UNLOCK_REQUIRED|UNLOCK_INVALID|UNLOCK_EXPIRED|UNLOCK_REVOKED/i
+          .test(error.message)
+      ) {
+        clearUnlockSession();
+        showSecurityScreen("unlock");
+        showMessage(
+          "passcodeUnlockMessage",
+          "Your dashboard session expired. Unlock again."
+        );
+        return;
+      }
+
+      showMessage(
+        "transactionsMessage",
+        "Wallet information could not be refreshed: " + error.message,
+        true
+      );
     }
   }
 
@@ -381,109 +767,175 @@
   }
 
   function transactionDescription(transaction) {
-    const service = String(transaction.service_type || "Transaction")
-      .replace(/[_-]+/g, " ");
+    const service = String(
+      transaction.service_type || "Transaction"
+    ).replace(/[_-]+/g, " ");
 
-    return service.replace(/\b\w/g, (letter) => letter.toUpperCase());
+    return service.replace(/\b\w/g, (letter) =>
+      letter.toUpperCase()
+    );
   }
 
   function transactionAmount(transaction) {
-    const amount = Number(transaction.amount || 0);
-    const currency = transaction.currency || "NGN";
-    return formatMoney(amount, currency);
+    return formatMoney(
+      Number(transaction.amount || 0),
+      transaction.currency || "NGN"
+    );
   }
 
   // ---------------------------------------------------------
-  // RECENT TRANSACTIONS — LATEST THREE
+  // RECENT TRANSACTIONS
+  // Three records, one visible at a time.
   // ---------------------------------------------------------
 
-  async function loadRecentTransactions() {
-    if (!currentUser) return;
+  function renderRecentTransactions() {
+    const container = $("transactionsBody");
+    if (!container) return;
 
-    const body = $("transactionsBody");
-    if (!body) return;
+    if (!recentTransactions.length) {
+      container.innerHTML =
+        '<div class="recent-empty">No transactions yet.</div>';
 
-    body.innerHTML =
-      '<tr><td colspan="3" class="empty-cell">Loading transactions...</td></tr>';
-
-    try {
-      const { data, error } = await supabaseClient
-        .from("transactions")
-        .select("id,service_type,amount,currency,status,created_at")
-        .eq("user_id", currentUser.id)
-        .order("created_at", { ascending: false })
-        .limit(3);
-
-      if (error) throw error;
-
-      if (!data || data.length === 0) {
-        body.innerHTML =
-          '<tr><td colspan="3" class="empty-cell">No transactions yet.</td></tr>';
-        return;
+      if ($("recentPosition")) {
+        $("recentPosition").textContent = "0 / 0";
       }
 
-      body.innerHTML = data.map((transaction) => `
-        <tr>
-          <td>${escapeHTML(transactionDescription(transaction))}</td>
-          <td>${escapeHTML(transactionAmount(transaction))}</td>
-          <td>${statusHTML(transaction.status)}</td>
-        </tr>
-      `).join("");
+      if ($("recentPrevBtn")) $("recentPrevBtn").disabled = true;
+      if ($("recentNextBtn")) $("recentNextBtn").disabled = true;
+
+      return;
+    }
+
+    if (recentIndex >= recentTransactions.length) {
+      recentIndex = 0;
+    }
+
+    container.innerHTML = recentTransactions.map(
+      (transaction, index) => `
+        <article class="recent-transaction-card ${
+          index === recentIndex ? "active" : ""
+        }">
+          <div class="recent-transaction-top">
+            <div class="recent-transaction-name">
+              ${escapeHTML(transactionDescription(transaction))}
+            </div>
+
+            ${statusHTML(transaction.status)}
+          </div>
+
+          <div class="recent-transaction-amount">
+            ${escapeHTML(transactionAmount(transaction))}
+          </div>
+
+          <div class="recent-transaction-date">
+            ${escapeHTML(formatDate(transaction.created_at))}
+          </div>
+        </article>
+      `
+    ).join("");
+
+    if ($("recentPosition")) {
+      $("recentPosition").textContent =
+        `${recentIndex + 1} / ${recentTransactions.length}`;
+    }
+
+    if ($("recentPrevBtn")) {
+      $("recentPrevBtn").disabled =
+        recentTransactions.length <= 1;
+    }
+
+    if ($("recentNextBtn")) {
+      $("recentNextBtn").disabled =
+        recentTransactions.length <= 1;
+    }
+  }
+
+  function moveRecentTransaction(direction) {
+    if (!recentTransactions.length) return;
+
+    recentIndex += direction;
+
+    if (recentIndex < 0) {
+      recentIndex = recentTransactions.length - 1;
+    }
+
+    if (recentIndex >= recentTransactions.length) {
+      recentIndex = 0;
+    }
+
+    renderRecentTransactions();
+  }
+
+  async function loadRecentTransactions() {
+    if (!currentUser || !requireUnlock()) return;
+
+    const container = $("transactionsBody");
+    if (!container) return;
+
+    container.innerHTML =
+      '<div class="recent-empty">Loading transactions...</div>';
+
+    try {
+      const data = await invokeFunction(HISTORY_FUNCTION, {
+        view: "recent",
+        unlock_token: unlockToken
+      });
+
+      recentTransactions = getTransactions(data).slice(0, 3);
+      recentIndex = 0;
+
+      renderRecentTransactions();
 
     } catch (error) {
       console.error("Recent transactions error:", error);
-      body.innerHTML =
-        '<tr><td colspan="3" class="empty-cell">Could not load transactions.</td></tr>';
+
+      container.innerHTML =
+        '<div class="recent-empty">Could not load transactions.</div>';
+
+      showMessage(
+        "transactionsMessage",
+        error.message,
+        true
+      );
     }
   }
 
   // ---------------------------------------------------------
   // COMPLETE TRANSACTION HISTORY
-  // Customer sees customer_reference only.
+  // One screen. No visible pagination.
+  // The backend must return every customer transaction.
   // Never display the original Paystack reference.
   // ---------------------------------------------------------
 
   async function loadTransactionHistory() {
-    if (!currentUser || isLoadingHistory) return;
+    if (!currentUser || !requireUnlock() || historyLoading) return;
 
     const body = $("allTransactionsBody");
     if (!body) return;
 
-    isLoadingHistory = true;
+    historyLoading = true;
 
     body.innerHTML =
-      '<tr><td colspan="5" class="empty-cell">Loading history...</td></tr>';
-
-    const from = (historyPage - 1) * PAGE_SIZE;
-    const to = from + PAGE_SIZE - 1;
+      '<tr><td colspan="5" class="empty-cell">Loading complete history...</td></tr>';
 
     try {
-      const { data, error, count } = await supabaseClient
-        .from("transactions")
-        .select(
-          "id,customer_reference,service_type,amount,currency,status,created_at",
-          { count: "exact" }
-        )
-        .eq("user_id", currentUser.id)
-        .order("created_at", { ascending: false })
-        .range(from, to);
+      const data = await invokeFunction(HISTORY_FUNCTION, {
+        view: "history",
+        unlock_token: unlockToken
+      });
 
-      if (error) throw error;
+      const transactions = getTransactions(data);
 
-      const transactions = data || [];
-
-      historyHasNext = count !== null
-        ? to + 1 < count
-        : transactions.length === PAGE_SIZE;
-
-      if (transactions.length === 0) {
+      if (!transactions.length) {
         body.innerHTML =
           '<tr><td colspan="5" class="empty-cell">No transactions found.</td></tr>';
+
       } else {
         body.innerHTML = transactions.map((transaction) => {
-          const customerReference = transaction.customer_reference
-            ? escapeHTML(transaction.customer_reference)
-            : "Reference pending";
+          const customerReference =
+            transaction.customer_reference
+              ? escapeHTML(transaction.customer_reference)
+              : "Reference pending";
 
           return `
             <tr>
@@ -497,18 +949,6 @@
         }).join("");
       }
 
-      if ($("historyPageLabel")) {
-        $("historyPageLabel").textContent = `Page ${historyPage}`;
-      }
-
-      if ($("historyPrevBtn")) {
-        $("historyPrevBtn").disabled = historyPage <= 1;
-      }
-
-      if ($("historyNextBtn")) {
-        $("historyNextBtn").disabled = !historyHasNext;
-      }
-
       showMessage("historyMessage", "");
 
     } catch (error) {
@@ -517,59 +957,112 @@
       body.innerHTML =
         '<tr><td colspan="5" class="empty-cell">Could not load transaction history.</td></tr>';
 
-      showMessage("historyMessage", error.message, true);
+      showMessage(
+        "historyMessage",
+        error.message,
+        true
+      );
     } finally {
-      isLoadingHistory = false;
+      historyLoading = false;
+    }
+  }
+
+  function openHistoryScreen() {
+    if (!requireUnlock()) return;
+
+    if ($("dashboardHome")) $("dashboardHome").hidden = true;
+    if ($("historyView")) $("historyView").hidden = false;
+    if ($("siteFooter")) $("siteFooter").hidden = true;
+    if ($("menuPanel")) $("menuPanel").hidden = true;
+
+    loadTransactionHistory();
+  }
+
+  // ---------------------------------------------------------
+  // ADVERTISEMENT CAROUSEL
+  // Four images, one visible at a time.
+  // Automatic rotation every 3.5 seconds.
+  // ---------------------------------------------------------
+
+  function renderAdvertisement(index) {
+    const slides = document.querySelectorAll(
+      "#adsCarousel .ad-slide"
+    );
+
+    const dots = document.querySelectorAll(
+      "#adIndicators .ad-dot"
+    );
+
+    if (!slides.length) return;
+
+    advertisementIndex =
+      ((index % slides.length) + slides.length) % slides.length;
+
+    slides.forEach((slide, slideIndex) => {
+      slide.classList.toggle(
+        "active",
+        slideIndex === advertisementIndex
+      );
+    });
+
+    dots.forEach((dot, dotIndex) => {
+      dot.classList.toggle(
+        "active",
+        dotIndex === advertisementIndex
+      );
+    });
+  }
+
+  function startAdvertisementCarousel() {
+    stopAdvertisementCarousel();
+
+    const slides = document.querySelectorAll(
+      "#adsCarousel .ad-slide"
+    );
+
+    if (slides.length <= 1) return;
+
+    renderAdvertisement(advertisementIndex);
+
+    advertisementTimer = window.setInterval(() => {
+      renderAdvertisement(advertisementIndex + 1);
+    }, ADVERTISEMENT_INTERVAL);
+  }
+
+  function stopAdvertisementCarousel() {
+    if (advertisementTimer !== null) {
+      window.clearInterval(advertisementTimer);
+      advertisementTimer = null;
     }
   }
 
   // ---------------------------------------------------------
-  // HISTORY PAGINATION
-  // ---------------------------------------------------------
-
-  function previousHistoryPage() {
-    if (historyPage <= 1) return;
-
-    historyPage -= 1;
-    loadTransactionHistory();
-  }
-
-  function nextHistoryPage() {
-    if (!historyHasNext) return;
-
-    historyPage += 1;
-    loadTransactionHistory();
-  }
-
-  function openHistoryScreen() {
-    historyPage = 1;
-    loadTransactionHistory();
-  }
-
-  // ---------------------------------------------------------
-  // WALLET FUNDING MODAL
+  // FUNDING MODAL
   // ---------------------------------------------------------
 
   function openFundingModal() {
-    if ($("fundingOverlay")) $("fundingOverlay").hidden = false;
+    if (!requireUnlock()) return;
+
+    if ($("fundingOverlay")) {
+      $("fundingOverlay").hidden = false;
+    }
+
     showMessage("fundingMessage", "");
   }
 
   function closeFundingModal() {
-    if ($("fundingOverlay")) $("fundingOverlay").hidden = true;
+    if ($("fundingOverlay")) {
+      $("fundingOverlay").hidden = true;
+    }
   }
 
   // ---------------------------------------------------------
-  // PAYSTACK FUNDING INITIALIZATION
-  // Uses the existing server-side Edge Function.
-  // Do not expose secret keys in frontend code.
+  // PAYSTACK INITIALIZATION
+  // Original reference remains private to the payment flow.
   // ---------------------------------------------------------
 
   async function initializeFunding() {
-    if (!currentUser) {
-      showMessage("fundingMessage", "Please log in first.", true);
-      return;
-    }
+    if (!currentUser || !requireUnlock()) return;
 
     const amount = Number($("fundingAmount")?.value);
 
@@ -583,23 +1076,27 @@
     }
 
     const button = $("confirmFundingBtn");
+
     setButtonLoading(button, true, "Preparing payment...");
     showMessage("fundingMessage", "");
 
     try {
-      const { data, error } = await supabaseClient.functions.invoke(
-        "paystack-initialize",
-        {
-          body: {
-            amount
+      const { data, error } =
+        await supabaseClient.functions.invoke(
+          "paystack-initialize",
+          {
+            body: { amount }
           }
-        }
-      );
+        );
 
       if (error) throw error;
 
       if (!data || data.success === false) {
-        throw new Error(data?.message || data?.error || "Payment initialization failed.");
+        throw new Error(
+          data?.message ||
+          data?.error ||
+          "Payment initialization failed."
+        );
       }
 
       const authorizationUrl =
@@ -611,25 +1108,33 @@
         data.data?.reference;
 
       if (!authorizationUrl || !reference) {
-        throw new Error("Payment provider response is incomplete.");
+        throw new Error(
+          "Payment provider response is incomplete."
+        );
       }
 
-      // Preserve the original Paystack reference for verification.
-      sessionStorage.setItem(PENDING_REFERENCE_KEY, reference);
+      sessionStorage.setItem(
+        PENDING_REFERENCE_KEY,
+        reference
+      );
 
       window.location.assign(authorizationUrl);
 
     } catch (error) {
       console.error("Paystack initialization error:", error);
-      showMessage("fundingMessage", error.message, true);
+
+      showMessage(
+        "fundingMessage",
+        error.message,
+        true
+      );
+
       setButtonLoading(button, false);
     }
   }
 
   // ---------------------------------------------------------
   // PAYSTACK RETURN VERIFICATION
-  // A redirect alone is NOT proof of successful payment.
-  // Verification happens through the server-side Edge Function.
   // ---------------------------------------------------------
 
   async function verifyReturnedPayment() {
@@ -642,34 +1147,43 @@
     const savedReference =
       sessionStorage.getItem(PENDING_REFERENCE_KEY);
 
-    const reference = returnedReference || savedReference;
+    const reference =
+      returnedReference || savedReference;
 
     if (!reference) return;
 
-    // Do not accept an unrelated reference from the URL.
-    if (savedReference && returnedReference &&
-        savedReference !== returnedReference) {
+    if (
+      savedReference &&
+      returnedReference &&
+      savedReference !== returnedReference
+    ) {
       console.error("Payment reference mismatch.");
+      showMessage(
+        "fundingMessage",
+        "Payment reference mismatch. Please contact support.",
+        true
+      );
       return;
     }
 
-    // Only verify references in the expected AGU format.
     if (!/^AGU[a-f0-9]{32}$/.test(reference)) {
       console.error("Unexpected payment reference format.");
       return;
     }
 
-    showMessage("fundingMessage", "Verifying your payment...");
+    showMessage(
+      "fundingMessage",
+      "Verifying your payment..."
+    );
 
     try {
-      const { data, error } = await supabaseClient.functions.invoke(
-        "paystack-verify",
-        {
-          body: {
-            reference
+      const { data, error } =
+        await supabaseClient.functions.invoke(
+          "paystack-verify",
+          {
+            body: { reference }
           }
-        }
-      );
+        );
 
       if (error) throw error;
 
@@ -683,17 +1197,23 @@
 
       sessionStorage.removeItem(PENDING_REFERENCE_KEY);
 
-      // Remove payment query parameters from the address bar.
       window.history.replaceState(
         {},
         document.title,
         window.location.pathname
       );
 
-      if (data.status === "success" || data.success === true) {
-        alert("Payment verification completed. Your wallet is being refreshed.");
+      if (
+        data.status === "success" ||
+        data.success === true
+      ) {
+        alert(
+          "Payment verification completed. Your wallet is being refreshed."
+        );
       } else {
-        alert("Payment status: " + (data.status || "Pending"));
+        alert(
+          "Payment status: " + (data.status || "Pending")
+        );
       }
 
       await loadWallet();
@@ -712,22 +1232,25 @@
 
   // ---------------------------------------------------------
   // SERVICE INFORMATION
-  // These categories remain planned until integrations
-  // have been verified and enabled.
   // ---------------------------------------------------------
 
   const serviceInformation = {
     airtime: {
       title: "Airtime",
-      message: "Airtime services are planned. This service is not yet available for customer purchases."
+      message:
+        "Airtime services are planned. This service is not yet available for customer purchases."
     },
+
     data: {
       title: "Mobile data",
-      message: "Mobile data services are planned. This service is not yet available for customer purchases."
+      message:
+        "Mobile data services are planned. This service is not yet available for customer purchases."
     },
+
     bills: {
       title: "Bill payments",
-      message: "Bill payment services are planned. This service is not yet available for customer purchases."
+      message:
+        "Bill payment services are planned. This service is not yet available for customer purchases."
     }
   };
 
@@ -756,19 +1279,35 @@
   }
 
   // ---------------------------------------------------------
-  // DASHBOARD ENTRY
+  // ENTER DASHBOARD AFTER SUCCESSFUL APP UNLOCK
   // ---------------------------------------------------------
 
   async function enterDashboard() {
-    showDashboard();
+    if (!hasValidLocalUnlock()) {
+      showSecurityScreen("unlock");
+      return;
+    }
 
-    await Promise.all([
-      loadProfile(),
-      loadWallet(),
-      loadRecentTransactions()
-    ]);
+    if (dashboardLoading) return;
 
-    await verifyReturnedPayment();
+    dashboardLoading = true;
+
+    try {
+      showDashboard();
+
+      startAdvertisementCarousel();
+
+      await Promise.all([
+        loadProfile(),
+        loadWallet(),
+        loadRecentTransactions()
+      ]);
+
+      await verifyReturnedPayment();
+
+    } finally {
+      dashboardLoading = false;
+    }
   }
 
   // ---------------------------------------------------------
@@ -776,32 +1315,119 @@
   // ---------------------------------------------------------
 
   function attachEventListeners() {
-    $("loginTab")?.addEventListener("click", showLoginForm);
-    $("signupTab")?.addEventListener("click", showSignupForm);
+    $("loginTab")?.addEventListener(
+      "click",
+      showLoginForm
+    );
 
-    $("loginForm")?.addEventListener("submit", handleLogin);
-    $("signupForm")?.addEventListener("submit", handleSignup);
+    $("signupTab")?.addEventListener(
+      "click",
+      showSignupForm
+    );
 
-    $("logoutBtn")?.addEventListener("click", handleLogout);
+    $("loginForm")?.addEventListener(
+      "submit",
+      handleLogin
+    );
 
-    $("fundWalletBtn")?.addEventListener("click", openFundingModal);
-    $("closeFundingBtn")?.addEventListener("click", closeFundingModal);
-    $("confirmFundingBtn")?.addEventListener("click", initializeFunding);
+    $("signupForm")?.addEventListener(
+      "submit",
+      handleSignup
+    );
 
-    $("closeServiceBtn")?.addEventListener("click", closeServiceInformation);
-    $("serviceModalOkBtn")?.addEventListener("click", closeServiceInformation);
+    $("passcodeSetupForm")?.addEventListener(
+      "submit",
+      handlePasscodeSetup
+    );
 
-    $("historyPrevBtn")?.addEventListener("click", previousHistoryPage);
-    $("historyNextBtn")?.addEventListener("click", nextHistoryPage);
+    $("passcodeUnlockForm")?.addEventListener(
+      "submit",
+      handlePasscodeUnlock
+    );
+
+    $("logoutBtn")?.addEventListener(
+      "click",
+      handleLogout
+    );
+
+    $("securityLogoutBtn")?.addEventListener(
+      "click",
+      handleLogout
+    );
+
+    $("fundWalletBtn")?.addEventListener(
+      "click",
+      openFundingModal
+    );
+
+    $("closeFundingBtn")?.addEventListener(
+      "click",
+      closeFundingModal
+    );
+
+    $("confirmFundingBtn")?.addEventListener(
+      "click",
+      initializeFunding
+    );
+
+    $("closeServiceBtn")?.addEventListener(
+      "click",
+      closeServiceInformation
+    );
+
+    $("serviceModalOkBtn")?.addEventListener(
+      "click",
+      closeServiceInformation
+    );
+
+    $("recentPrevBtn")?.addEventListener(
+      "click",
+      () => moveRecentTransaction(-1)
+    );
+
+    $("recentNextBtn")?.addEventListener(
+      "click",
+      () => moveRecentTransaction(1)
+    );
+
+    $("historyBtn")?.addEventListener(
+      "click",
+      openHistoryScreen
+    );
+
+    $("viewAllHistoryBtn")?.addEventListener(
+      "click",
+      openHistoryScreen
+    );
+
+    $("menuHistoryBtn")?.addEventListener(
+      "click",
+      openHistoryScreen
+    );
+
+    $("backToDashboardBtn")?.addEventListener(
+      "click",
+      showDashboardHome
+    );
+
+    $("menuDashboardBtn")?.addEventListener(
+      "click",
+      showDashboardHome
+    );
+
+    $("menuBtn")?.addEventListener("click", () => {
+      if ($("menuPanel")) {
+        $("menuPanel").hidden = !$("menuPanel").hidden;
+      }
+    });
 
     $("servicesGrid")?.addEventListener("click", (event) => {
       const card = event.target.closest("[data-service]");
+
       if (!card) return;
 
       openServiceInformation(card.dataset.service);
     });
-
-    window.addEventListener("agu:open-history", openHistoryScreen);
 
     $("fundingOverlay")?.addEventListener("click", (event) => {
       if (event.target === $("fundingOverlay")) {
@@ -818,27 +1444,40 @@
 
   // ---------------------------------------------------------
   // AUTH SESSION LISTENER
+  // Does not display dashboard automatically.
+  // Passcode is always required after page reload.
   // ---------------------------------------------------------
 
   function attachAuthListener() {
-    supabaseClient.auth.onAuthStateChange((event, session) => {
-      if (session?.user) {
-        currentUser = session.user;
-
-        if (event === "SIGNED_IN" || event === "INITIAL_SESSION") {
-          // Avoid starting a second dashboard load during
-          // the same sign-in flow.
-          showDashboard();
+    supabaseClient.auth.onAuthStateChange(
+      (event, session) => {
+        if (event === "SIGNED_OUT") {
+          currentUser = null;
+          clearUnlockSession();
+          stopAdvertisementCarousel();
+          showAuthentication();
+          showLoginForm();
+          return;
         }
-      } else if (event === "SIGNED_OUT") {
-        currentUser = null;
-        showAuthentication();
+
+        if (session?.user) {
+          currentUser = session.user;
+
+          // A session refresh does not unlock the dashboard.
+          // The user must still verify the app passcode.
+          if (
+            event === "TOKEN_REFRESHED" &&
+            !hasValidLocalUnlock()
+          ) {
+            showSecurityScreen("unlock");
+          }
+        }
       }
-    });
+    );
   }
 
   // ---------------------------------------------------------
-  // START APPLICATION
+  // APPLICATION STARTUP
   // ---------------------------------------------------------
 
   async function startApplication() {
@@ -849,20 +1488,32 @@
 
       attachAuthListener();
 
-      const { data, error } = await supabaseClient.auth.getSession();
+      const { data, error } =
+        await supabaseClient.auth.getSession();
 
       if (error) throw error;
 
       if (data?.session?.user) {
         currentUser = data.session.user;
-        await enterDashboard();
+
+        // Never restore an old app unlock token from storage.
+        clearUnlockSession();
+
+        await prepareSecurityScreen();
+
       } else {
+        currentUser = null;
+        clearUnlockSession();
+
         showAuthentication();
         showLoginForm();
       }
 
     } catch (error) {
-      console.error("Application startup error:", error);
+      console.error(
+        "Application startup error:",
+        error
+      );
 
       showAuthentication();
 
@@ -873,14 +1524,21 @@
       );
     }
 
-    // Register service worker if supported.
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js").catch((error) => {
-        console.warn("Service worker registration failed:", error);
-      });
+      navigator.serviceWorker
+        .register("./sw.js")
+        .catch((error) => {
+          console.warn(
+            "Service worker registration failed:",
+            error
+          );
+        });
     }
   }
 
-  document.addEventListener("DOMContentLoaded", startApplication);
+  document.addEventListener(
+    "DOMContentLoaded",
+    startApplication
+  );
 
 })();
