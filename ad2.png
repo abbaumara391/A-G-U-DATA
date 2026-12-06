@@ -1,9 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600" font-family="Arial, sans-serif" font-weight="bold">
-  <rect width="1200" height="600" fill="#0b6b45"/>
-  <circle cx="1100" cy="150" r="270" fill="none" stroke="#fff" stroke-opacity="0.12" stroke-width="60"/>
-  <text x="70" y="100" font-size="40" fill="#fff">A G U <tspan fill="#35d08a">DATA</tspan></text>
-  <text x="70" y="275" font-size="82" fill="#fff">Airtime Top-Up</text>
-  <text x="70" y="365" font-size="40" fill="#dbe7f7">Recharge from your AGU DATA wallet</text>
-  <rect x="70" y="440" width="360" height="85" rx="20" fill="#fff"/>
-  <text x="250" y="495" font-size="34" text-anchor="middle" fill="#0b6b45">COMING SOON</text>
-</svg>
+AIRTIME TOP-UP – Stay connected with airtime recharge
